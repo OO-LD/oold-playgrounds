@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the landing page and both playgrounds into a single static site.
+# Build the landing page and all playgrounds into a single static site.
 #
 # Everything is emitted with relative URLs, so site/ can be served from the
 # domain root or from a project path such as /oold-playgrounds/.
@@ -32,8 +32,13 @@ echo "== building awl playground =="
 
 echo "== building demoday playground =="
 # A separate repository, checked out beside this one. Its own build script runs
-# panel convert and then makes dist/ work offline through a service worker.
-DEMODAY_SRC="${DEMODAY_SRC:-$ROOT/../demoday-playground}"
+# panel convert and then copies every library into dist/vendor, which a service
+# worker serves in place of the CDN.
+# A plain clone is named after the repository, playground-ptf-demoday.
+if [ -z "${DEMODAY_SRC:-}" ]; then
+  DEMODAY_SRC="$ROOT/../demoday-playground"
+  [ -d "$DEMODAY_SRC" ] || DEMODAY_SRC="$ROOT/../playground-ptf-demoday"
+fi
 if [ ! -f "$DEMODAY_SRC/build/build.py" ]; then
   echo "demoday-playground checkout not found at $DEMODAY_SRC; set DEMODAY_SRC" >&2
   exit 1

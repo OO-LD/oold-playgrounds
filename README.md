@@ -24,7 +24,8 @@ deployment because `jupyter_lsp` needs a subprocess and a websocket route.
 following its `main` branch. The checkout is found by searching upward for a
 sibling `oold-python/`; override with `OOLD_SRC`. `awl-playground` does the same
 against `awl-python`, overridden with `AWL_SRC`. `scripts/build-site.sh` builds the
-demoday playground from a sibling `demoday-playground/` checkout; override with `DEMODAY_SRC`.
+demoday playground from a sibling `demoday-playground/` or `playground-ptf-demoday/` checkout;
+override with `DEMODAY_SRC`.
 
 `ty-playground` additionally needs Docker to build `ty_wasm`, and `jupyterlite`
 needs a Python environment in `.venv`. Neither is rebuilt on a normal run.
@@ -35,8 +36,8 @@ needs a Python environment in `.venv`. Neither is rebuilt on a normal run.
 
     cd jupyterlite && bash scripts/build.sh
 
-    cd jupyterlite && python scripts/serve.py --port 8899                  # the notebooks, from jupyterlite/_output
-    cd jupyterlite && python scripts/serve.py --port 8900 --dir hostpage   # second origin, iframe tests
+    (cd jupyterlite && python scripts/serve.py --port 8899)                  # the notebooks, from jupyterlite/_output
+    (cd jupyterlite && python scripts/serve.py --port 8900 --dir hostpage)   # second origin, iframe tests
 
     cd schema-playground && uv sync && uv run panel serve app.py --dev    # http://localhost:5006/app
 
