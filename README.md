@@ -9,6 +9,7 @@ Browser playgrounds for the [`oold`](https://github.com/OO-LD/oold-python) and
 | `ty-playground/` | Monaco + `ty_wasm` + Pyodide, forked from Astral's ty playground | static type checking, completion and hover over injected `oold` sources |
 | `jupyterlite/` | JupyterLite with a Pyodide kernel | completion over **live objects**, including classes generated at runtime |
 | `schema-playground/` | Panel + panelini app on the released `oold` validator | what a schema *means*: mapping-set selection, RDF export, and instance transformation between two schemas |
+| [`playground-ptf-demoday`](https://github.com/OO-LD/playground-ptf-demoday) | Panel + Pyodide app in a separate repository, deployed under `demoday/` | a guided introduction to OO-LD in six steps, with a graph of the linked data |
 | `awl-playground/` | Panel + React Flow + Monaco on [`awl`](https://github.com/OO-LD/awl-python). **Highly experimental** | a Python procedure as blocks, as source and as a traced run, all three live at once |
 
 The completion playgrounds are complementary rather than competing. A static checker analyses
@@ -22,7 +23,8 @@ deployment because `jupyter_lsp` needs a subprocess and a websocket route.
 `ty-playground` and `jupyterlite` build a wheel from a local `oold-python` checkout rather than PyPI,
 following its `main` branch. The checkout is found by searching upward for a
 sibling `oold-python/`; override with `OOLD_SRC`. `awl-playground` does the same
-against `awl-python`, overridden with `AWL_SRC`.
+against `awl-python`, overridden with `AWL_SRC`. `scripts/build-site.sh` builds the
+demoday playground from a sibling `demoday-playground/` checkout; override with `DEMODAY_SRC`.
 
 `ty-playground` additionally needs Docker to build `ty_wasm`, and `jupyterlite`
 needs a Python environment in `.venv`. Neither is rebuilt on a normal run.
@@ -33,8 +35,8 @@ needs a Python environment in `.venv`. Neither is rebuilt on a normal run.
 
     cd jupyterlite && bash scripts/build.sh
 
-    python scripts/serve.py --port 8899                   # the site
-    python scripts/serve.py --port 8900 --dir hostpage    # second origin, iframe tests
+    cd jupyterlite && python scripts/serve.py --port 8899                  # the notebooks, from jupyterlite/_output
+    cd jupyterlite && python scripts/serve.py --port 8900 --dir hostpage   # second origin, iframe tests
 
     cd schema-playground && uv sync && uv run panel serve app.py --dev    # http://localhost:5006/app
 
