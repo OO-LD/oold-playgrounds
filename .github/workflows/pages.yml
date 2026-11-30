@@ -11,6 +11,9 @@ on:
       awl_ref:
         description: awl-python ref to build the wheel from
         default: feat/phase2-modules
+      demoday_ref:
+        description: playground-ptf-demoday ref to build
+        default: main
 
 permissions:
   contents: read
@@ -26,6 +29,7 @@ env:
   # The editor is not on awl-python's main yet, so the playground tracks the
   # branch it lives on. Move this to main when it lands there.
   AWL_REF: ${{ inputs.awl_ref || 'feat/phase2-modules' }}
+  DEMODAY_REF: ${{ inputs.demoday_ref || 'main' }}
   # ty has no releases; pin the ruff commit so diagnostics do not move under us
   RUFF_REF: 2c3fa3e32f31cbb594f289e3a3e1bdc40de33262
 
@@ -52,6 +56,14 @@ jobs:
           repository: OO-LD/awl-python
           ref: ${{ env.AWL_REF }}
           path: awl-python
+
+      # The demoday playground lives in its own repository. A push there does not
+      # trigger this workflow; run it by hand to deploy a new demoday commit.
+      - uses: actions/checkout@v4
+        with:
+          repository: OO-LD/playground-ptf-demoday
+          ref: ${{ env.DEMODAY_REF }}
+          path: demoday-playground
 
       - uses: actions/setup-node@v4
         with:
@@ -96,6 +108,7 @@ jobs:
           PY: ${{ github.workspace }}/playgrounds/.venv/bin/python
           OOLD_SRC: ${{ github.workspace }}/oold-python
           AWL_SRC: ${{ github.workspace }}/awl-python
+          DEMODAY_SRC: ${{ github.workspace }}/demoday-playground
           # Built once above and cached; the awl playground copies it beside its
           # own page rather than building a second time.
           AWL_TY_WASM: ${{ github.workspace }}/playgrounds/ty-playground/ty_wasm
