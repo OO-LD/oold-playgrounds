@@ -533,7 +533,20 @@ def bind_url(state: PlaygroundState) -> None:
     # installed there. Once per session after load, though, so the address bar is a complete
     # shareable link even before the first edit - the copy button copies whatever it says.
     state.param.watch(persist, list(SESSION_FIELDS))
-    if pn.state.curdoc is not None:
+    location = pn.state.location
+    if sys.platform == "emscripten" and location is not None and not manager.has_config():
+        # In the browser build the app is built in a web worker, which cannot see the page
+        # URL; the query string arrives only once the rendered page reports it. Restore from
+        # it then, and do not persist before, or the seeded example would replace the link.
+        def restore(*_events: Any) -> None:
+            location.param.unwatch(watcher)
+            if manager.has_config():
+                apply_config(state, manager.get_config())
+                logger.info("session restored from the URL")
+            persist()
+
+        watcher = location.param.watch(restore, "search")
+    elif pn.state.curdoc is not None:
         pn.state.onload(persist)
 
 
