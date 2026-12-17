@@ -312,6 +312,8 @@ class PlaygroundConfig(BaseModel):
     mapping_set: str = ""
     #: Pane titles currently collapsed, so a shared link reproduces the layout too.
     collapsed_panes: list[str] = []
+    #: Predicate IRIs the graph views hide. Empty, the default, shows all of them.
+    hidden_predicates: list[str] = []
 
 
 #: The reference examples the toolbar switches between. Each is a complete session config;

@@ -24,7 +24,7 @@ from urllib.parse import urljoin
 import param
 
 from schema_playground import config as cfg
-from schema_playground.graph import graph_data
+from schema_playground.graph import graph_data, predicates
 from schema_playground.mappings import chain, mapping_sets, set_name
 from schema_playground.transform import JSON_LD, NQUADS, TURTLE, from_rdf, to_rdf
 
@@ -356,6 +356,9 @@ class PlaygroundState(param.Parameterized):
     mapping_set = param.String(default="")
     #: Pane titles currently collapsed; mirrored with the split layout by the app.
     collapsed_panes = param.List(default=[], item_type=str)
+    #: Predicate IRIs the graph views leave out. Empty shows everything, which is also what a
+    #: link from before the filter existed restores to.
+    hidden_predicates = param.List(default=[], item_type=str)
 
     # -- derived. Never appear in the dependency list above, which is what keeps this acyclic.
     target_instances = param.List(default=[], item_type=str)
@@ -365,6 +368,9 @@ class PlaygroundState(param.Parameterized):
     available_sets = param.List(default=[])
     source_graph = param.Dict(default={"nodes": [], "edges": []})
     target_graph = param.Dict(default={"nodes": [], "edges": []})
+    #: The predicates each graph contains, offered by its property filter.
+    source_predicates = param.List(default=[], item_type=str)
+    target_predicates = param.List(default=[], item_type=str)
     #: Self-contained schemas for the editors' inline (Monaco) validation, merged from the
     #: resolved chain because the editor cannot follow references itself.
     source_editor_schema = param.Dict(default=None, allow_None=True)
@@ -389,6 +395,8 @@ class PlaygroundState(param.Parameterized):
         self._instance_errors: list[str] = []
         self._instance_labels: list[str] = []
         self._logged_problems = ""
+        self._source_nquads = ""
+        self._target_nquads = ""
         super().__init__(**params)
         # The scalar params seed the lists (and vice versa), so both single-document use -
         # every existing caller - and list-based construction end up consistent. Guarded:
@@ -408,6 +416,7 @@ class PlaygroundState(param.Parameterized):
         self.param.watch(
             self._on_selection, ["source_schema_idx", "source_instance_idx", "target_schema_idx"]
         )
+        self.param.watch(self._draw_graphs, "hidden_predicates")
         self._ready = True
         # A server session can defer the first pass to after the page is delivered: the
         # validators and the RDF pipeline cost seconds, and running them before the document
@@ -633,10 +642,20 @@ class PlaygroundState(param.Parameterized):
             self.target_instances = emitted
             self.target_instance_idx = min(self.target_instance_idx, max(0, len(emitted) - 1))
             self.target_instance = self._view(emitted, self.target_instance_idx)
-            self.source_graph = graph_data(left_nquads)
-            self.target_graph = graph_data(bus)
+            self._source_nquads = left_nquads
+            self._target_nquads = bus
+            self.source_predicates = predicates(left_nquads)
+            self.target_predicates = predicates(bus)
+            self._draw_graphs()
             self.bus_error = bus_error
             self._apply_selection(follow=True)
+
+    def _draw_graphs(self, *_events: Any) -> None:
+        """Redraw both graphs from the last export; a filter change does not rerun the pipeline."""
+        hidden = set(self.hidden_predicates or [])
+        with param.parameterized.batch_call_watchers(self):
+            self.source_graph = graph_data(self._source_nquads, hidden)
+            self.target_graph = graph_data(self._target_nquads, hidden)
 
     def _log_problems(self, labels: list[str], *error_groups: Any) -> None:
         """Every current problem, in the log exactly once per change.
