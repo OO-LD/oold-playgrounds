@@ -418,6 +418,38 @@ def share_button() -> pn.widgets.Button:
     return button
 
 
+def sync_tabs(state: PlaygroundState, panes: list[Pane]) -> None:
+    """Keep each pane's open tab and the session's ``active_tabs`` mirrored, both ways.
+
+    Only panes showing something other than their first tab are recorded, so a session that
+    never switched a tab writes nothing and an older link opens every pane as before.
+    """
+    tabs = {pane.title: pane.body.select(pn.Tabs)[0] for pane in panes}
+    applying = {"on": False}
+
+    def from_state(*_events: Any) -> None:
+        applying["on"] = True
+        try:
+            wanted = state.active_tabs or {}
+            for title, widget in tabs.items():
+                names = list(widget._names)
+                widget.active = names.index(wanted[title]) if wanted.get(title) in names else 0
+        finally:
+            applying["on"] = False
+
+    def from_tabs(*_events: Any) -> None:
+        if applying["on"]:
+            return
+        current = {title: widget._names[widget.active] for title, widget in tabs.items() if widget.active}
+        if current != (state.active_tabs or {}):
+            state.active_tabs = current
+
+    state.param.watch(from_state, "active_tabs")
+    for widget in tabs.values():
+        widget.param.watch(from_tabs, "active")
+    from_state()
+
+
 def sync_collapse(state: PlaygroundState, split: SplitColumns) -> None:
     """Keep the split layout and the session's collapse list mirrored, both ways.
 
@@ -657,6 +689,7 @@ def build(state: PlaygroundState | None = None) -> Any:
 
     split = SplitColumns(panes)
     sync_collapse(state, split)
+    sync_tabs(state, panes)
     paste_toolbar, paste_body = paste_panel(state, split)
 
     subtitle = pn.pane.HTML(

@@ -314,6 +314,9 @@ class PlaygroundConfig(BaseModel):
     collapsed_panes: list[str] = []
     #: Predicate IRIs the graph views hide. Empty, the default, shows all of them.
     hidden_predicates: list[str] = []
+    #: The open tab per pane, by title, e.g. ``{"Source instances": "Graph"}``. A pane not
+    #: listed shows its first tab.
+    active_tabs: dict[str, str] = {}
 
 
 #: The reference examples the toolbar switches between. Each is a complete session config;

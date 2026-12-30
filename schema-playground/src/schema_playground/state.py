@@ -359,6 +359,8 @@ class PlaygroundState(param.Parameterized):
     #: Predicate IRIs the graph views leave out. Empty shows everything, which is also what a
     #: link from before the filter existed restores to.
     hidden_predicates = param.List(default=[], item_type=str)
+    #: The open tab per pane title; mirrored with the layout by the app.
+    active_tabs = param.Dict(default={})
 
     # -- derived. Never appear in the dependency list above, which is what keeps this acyclic.
     target_instances = param.List(default=[], item_type=str)
