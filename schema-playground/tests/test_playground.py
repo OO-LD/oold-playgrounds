@@ -566,6 +566,36 @@ def test_collapse_state_mirrors_the_split_layout():
     assert "Source schemas" in state.collapsed_panes
 
 
+def test_open_tabs_mirror_the_session_and_travel_in_the_url(location):
+    import panel as _pn
+
+    from schema_playground.app import sync_tabs
+    from schema_playground.split import Pane
+
+    state = PlaygroundState(compute=False)
+    instances = _pn.Tabs(("JSON", _pn.Column()), ("RDF", _pn.Column()), ("Graph", _pn.Column()))
+    schemas = _pn.Tabs(("JSON", _pn.Column()), ("Terms", _pn.Column()))
+    panes = [Pane("Source schemas", _pn.Column(schemas)), Pane("Source instances", _pn.Column(_pn.Column(instances)))]
+    sync_tabs(state, panes)
+    assert state.active_tabs == {}, "first tabs everywhere record nothing"
+
+    state.active_tabs = {"Source instances": "Graph"}
+    assert instances.active == 2 and schemas.active == 0
+
+    schemas.active = 1
+    assert state.active_tabs == {"Source instances": "Graph", "Source schemas": "Terms"}
+
+    manager = uc.UrlConfig(cfg.PlaygroundConfig, param_name="pg")
+    manager.set_config(cfg.PlaygroundConfig(active_tabs={"Source instances": "Graph"}))
+    assert manager.get_config().active_tabs == {"Source instances": "Graph"}
+
+    old_link = {k: v for k, v in cfg.PlaygroundConfig().model_dump().items() if k != "active_tabs"}
+    assert cfg.PlaygroundConfig.model_validate(old_link).active_tabs == {}, "a link from before opens first tabs"
+
+    state.active_tabs = {"Source instances": "No such tab"}
+    assert instances.active == 0
+
+
 # -- construction and selection wiring --------------------------------------------
 
 
