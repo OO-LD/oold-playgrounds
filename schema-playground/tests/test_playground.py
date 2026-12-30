@@ -11,7 +11,7 @@ import panel as pn  # noqa: F401
 
 from schema_playground import url_config as uc
 from schema_playground import config as cfg
-from schema_playground.graph import graph_data, shorten
+from schema_playground.graph import graph_data, predicate_labels, predicates, shorten
 from schema_playground.state import PlaygroundState, schema_filename
 from schema_playground.terms import terms_table
 
@@ -217,6 +217,66 @@ def test_graph_data_makes_edges_from_relations_and_tooltips_from_literals():
 
 def test_graph_data_of_nothing_is_empty():
     assert graph_data("") == {"nodes": [], "edges": []}
+
+
+def test_hidden_predicates_drop_their_edges_tooltip_lines_and_orphaned_nodes():
+    nquads = (
+        '<https://example.org/a> <https://schema.org/name> "A" .\n'
+        "<https://example.org/a> <https://schema.org/worksFor> <https://example.org/b> .\n"
+        "<https://example.org/a> <http://purl.org/dc/terms/license> <https://example.org/l> .\n"
+    )
+    assert predicates(nquads) == [
+        "http://purl.org/dc/terms/license",
+        "https://schema.org/name",
+        "https://schema.org/worksFor",
+    ]
+
+    data = graph_data(nquads, hidden={"http://purl.org/dc/terms/license", "https://schema.org/name"})
+    assert [e["label"] for e in data["edges"]] == ["worksFor"]
+    assert {n["id"] for n in data["nodes"]} == {"https://example.org/a", "https://example.org/b"}
+    assert "name: A" not in next(n for n in data["nodes"] if n["id"].endswith("/a"))["title"]
+
+
+def test_predicate_labels_qualify_only_shared_short_names():
+    labels = predicate_labels(
+        ["http://purl.org/dc/terms/isPartOf", "http://schema.org/isPartOf", "http://schema.org/name"]
+    )
+    assert labels["name"] == "http://schema.org/name"
+    assert labels["isPartOf (http://schema.org/)"] == "http://schema.org/isPartOf"
+    assert labels["isPartOf (http://purl.org/dc/terms/)"] == "http://purl.org/dc/terms/isPartOf"
+
+
+def test_hiding_a_predicate_redraws_the_graph_and_travels_in_the_url(location):
+    state = PlaygroundState()
+    name = "https://schema.org/name"
+    assert name in state.source_predicates
+    assert any("name:" in n["title"] for n in state.source_graph["nodes"])
+
+    state.hidden_predicates = [name]
+    assert not any("name:" in n["title"] for n in state.source_graph["nodes"])
+
+    manager = uc.UrlConfig(cfg.PlaygroundConfig, param_name="pg")
+    manager.set_config(cfg.PlaygroundConfig(hidden_predicates=[name]))
+    assert manager.get_config().hidden_predicates == [name]
+
+    old_link = {k: v for k, v in cfg.PlaygroundConfig().model_dump().items() if k != "hidden_predicates"}
+    assert cfg.PlaygroundConfig.model_validate(old_link).hidden_predicates == [], "a link from before shows all"
+
+
+def test_unticking_a_property_in_the_graph_pane_hides_it():
+    from schema_playground.columns import graph_pane
+
+    state = PlaygroundState()
+    pane = graph_pane(state, "source_graph", "source_predicates")
+    checklist = pane[1][0]
+    name = "https://schema.org/name"
+    assert set(checklist.value) == set(state.source_predicates), "everything is shown by default"
+
+    checklist.value = [iri for iri in checklist.value if iri != name]
+    assert state.hidden_predicates == [name]
+
+    state.hidden_predicates = []
+    assert name in checklist.value, "a restored session ticks the box again"
 
 
 @pytest.mark.parametrize(

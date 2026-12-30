@@ -19,6 +19,7 @@ import param
 from panelini.panels.monacoeditor import MonacoEditor
 
 from schema_playground import config as cfg
+from schema_playground.graph import predicate_labels
 from schema_playground.terms import terms_table
 from schema_playground.transform import JSON_LD
 
@@ -270,8 +271,9 @@ def schema_column(
     )
 
 
-def graph_pane(state: param.Parameterized, field: str) -> pn.viewable.Viewable:
-    """The RDF graph, drawn with panelini's vis-network component."""
+def graph_pane(state: param.Parameterized, field: str, predicates_field: str) -> pn.viewable.Viewable:
+    """The RDF graph, drawn with panelini's vis-network component, beside a list of the
+    graph's properties: unticking one hides its edges and its lines in the node tooltips."""
     from panelini.panels.visnetwork import VisNetwork
 
     network = VisNetwork(
@@ -288,14 +290,43 @@ def graph_pane(state: param.Parameterized, field: str) -> pn.viewable.Viewable:
         # artwork read as a rendering glitch.
         styles={"background": "#ffffff", "border": "1px solid #e0e0e0", "border-radius": "4px"},
     )
+    shown = pn.widgets.CheckBoxGroup(name="Properties", options={}, value=[], inline=False)
+    syncing = False
 
     def update(data: dict) -> None:
         network.set_nodes(list(data.get("nodes") or []))
         network.set_edges(list(data.get("edges") or []))
 
+    def sync_filter(*_events: Any) -> None:
+        nonlocal syncing
+        present = list(getattr(state, predicates_field) or [])
+        hidden = set(state.hidden_predicates or [])
+        syncing = True
+        try:
+            shown.options = predicate_labels(present)
+            shown.value = [iri for iri in present if iri not in hidden]
+        finally:
+            syncing = False
+
+    def on_toggle(event: Any) -> None:
+        if syncing:
+            return
+        present = list(getattr(state, predicates_field) or [])
+        # Predicates absent from this graph keep their setting: the other graph view, or the
+        # next edit, may bring them back.
+        keep = [iri for iri in state.hidden_predicates or [] if iri not in present]
+        state.hidden_predicates = keep + [iri for iri in present if iri not in event.new]
+
     update(getattr(state, field))
+    sync_filter()
     state.param.watch(lambda event: update(event.new), field)
-    return network
+    state.param.watch(sync_filter, [predicates_field, "hidden_predicates"])
+    shown.param.watch(on_toggle, "value")
+    return pn.Row(
+        network,
+        pn.Column(shown, scroll=True, width=200, height=EDITOR_HEIGHT),
+        sizing_mode="stretch_width",
+    )
 
 
 def instance_column(
@@ -338,7 +369,7 @@ def instance_column(
         ("JSON", DocumentEditor(state, instance_field, "json", readonly=readonly, schema_field=schema_field, lock_on_paste=lock_on_paste)),
         ("YAML", DocumentEditor(state, instance_field, "yaml", readonly=readonly, schema_field=schema_field, lock_on_paste=lock_on_paste)),
         ("RDF", rdf_tab),
-        ("Graph", graph_pane(state, graph_field)),
+        ("Graph", graph_pane(state, graph_field, graph_field.replace("_graph", "_predicates"))),
     ]
     return pn.Column(
         _tabs(*panels),
